@@ -1,0 +1,32 @@
+# Byte-compiled / packaging
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Testing & linting caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Training artifacts & datasets
+data/
+checkpoints/
+wandb/
+outputs/
+*.bin
+*.pt
+*.pth
+*.ckpt
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
