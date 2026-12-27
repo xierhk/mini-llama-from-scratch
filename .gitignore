@@ -15,11 +15,11 @@ ENV/
 .ruff_cache/
 .mypy_cache/
 
-# Training artifacts & datasets
-data/
-checkpoints/
-wandb/
-outputs/
+# Training artifacts & datasets (root-level only; do not match minillama/data/)
+/data/
+/checkpoints/
+/wandb/
+/outputs/
 *.bin
 *.pt
 *.pth
