@@ -27,7 +27,7 @@ class ExperimentLogger:
 
                 self._wandb = wandb
                 self.run = wandb.init(project=project_name, config=config, name=run_name)
-            except Exception as exc:
+            except (ImportError, OSError, RuntimeError) as exc:
                 print(f"[Logger] WandB unavailable ({exc}); falling back to console logging only.")
                 self.enabled = False
 

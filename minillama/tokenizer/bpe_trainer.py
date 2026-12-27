@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import multiprocessing as mp
 import os
@@ -100,7 +101,7 @@ def _count_pretokens(
 
     tasks = [
         (input_path, start, end, special_tokens)
-        for start, end in zip(boundaries[:-1], boundaries[1:])
+        for start, end in itertools.pairwise(boundaries)
         if end > start
     ]
     if not tasks:
@@ -226,7 +227,12 @@ def save_tokenizer_files(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train a Byte-Level BPE tokenizer on a raw UTF-8 corpus.")
     parser.add_argument("--input", type=str, required=True, help="Path to raw UTF-8 training text")
-    parser.add_argument("--output_dir", type=str, default="data/tokenizer", help="Output directory for vocab.json & merges.json")
+    parser.add_argument(
+        "--output_dir",
+        type=str,
+        default="data/tokenizer",
+        help="Output directory for vocab.json & merges.json",
+    )
     parser.add_argument("--vocab_size", type=int, default=10000, help="Target vocabulary size")
     parser.add_argument(
         "--special_tokens",

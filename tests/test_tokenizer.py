@@ -25,7 +25,7 @@ def test_bpe_train_save_load_and_unicode_roundtrip(tmp_path: Path):
         special_tokens=specials,
     )
 
-    probe = "newest lower 大模型 🚀 <|endoftext|><|endoftext|> widest <|endoftext|> 生僻字：龘靐"
+    probe = "newest lower 大模型 🚀 <|endoftext|><|endoftext|> widest <|endoftext|> 生僻字: 龘靐"
     ids = tok.encode(probe)
     assert tok.decode(ids) == probe
 

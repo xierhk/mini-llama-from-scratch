@@ -13,7 +13,7 @@ from minillama.model.layers import Embedding, Linear, RMSNorm, SwiGLU
 
 def compute_swiglu_d_ff(d_model: int, multiple_of: int = 64) -> int:
     """Compute hardware-aligned SwiGLU intermediate size (~8/3 * d_model rounded to multiple_of)."""
-    return int(round((d_model * 8 / 3) / multiple_of)) * multiple_of
+    return round((d_model * 8 / 3) / multiple_of) * multiple_of
 
 
 @dataclass
@@ -35,7 +35,7 @@ class ModelConfig:
 
 
 class TransformerBlock(nn.Module):
-    """Pre-RMSNorm Transformer decoder block (RMSNorm -> Causal MHA w/ RoPE -> Residual -> RMSNorm -> SwiGLU -> Residual)."""
+    """Pre-RMSNorm Transformer decoder block (RMSNorm -> Causal MHA w/ RoPE -> SwiGLU)."""
 
     def __init__(
         self,

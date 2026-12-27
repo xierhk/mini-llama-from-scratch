@@ -14,7 +14,6 @@ from minillama.data import get_batch, serialize_text_to_bin
 from minillama.model.layers import cross_entropy
 from minillama.optim import gradient_clipping, lr_cosine_schedule
 
-
 SAMPLE_STORIES = (
     "Once upon a time, a curious little fox walked into a quiet forest. "
     "The fox found a bright lantern beside an ancient oak tree.<|endoftext|>\n"

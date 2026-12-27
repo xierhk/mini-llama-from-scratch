@@ -57,7 +57,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
-    ddp = int(os.environ.get("RANK", -1)) != -1
+    ddp = int(os.environ.get("RANK", "-1")) != -1
     if ddp:
         dist.init_process_group(backend="nccl")
         ddp_rank = int(os.environ["RANK"])

@@ -165,7 +165,7 @@ class Tokenizer:
         merge_ranks = self._merge_ranks
 
         prev_idx = list(range(-1, n - 1))
-        next_idx = list(range(1, n)) + [-1]
+        next_idx = [*range(1, n), -1]
         alive = [True] * n
 
         heap: list[tuple[int, int, int, int, int, int]] = []

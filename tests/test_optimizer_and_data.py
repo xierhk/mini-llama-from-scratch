@@ -73,5 +73,5 @@ def test_checkpoint_roundtrip_and_memmap_pipeline(tmp_path: Path):
     o2 = AdamW(m2.parameters(), lr=1e-3)
     restored_step = load_checkpoint(ckpt_file, m2, o2)
     assert restored_step == 42
-    for p1, p2 in zip(m1.parameters(), m2.parameters()):
+    for p1, p2 in zip(m1.parameters(), m2.parameters(), strict=True):
         assert torch.equal(p1, p2)

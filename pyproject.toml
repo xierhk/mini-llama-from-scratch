@@ -38,8 +38,12 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.ruff]
-line-length = 108
+line-length = 120
 target-version = "py310"
 
 [tool.ruff.lint]
-ignore = ["F722"]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "RUF"]
+ignore = ["F722", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["minillama"]
