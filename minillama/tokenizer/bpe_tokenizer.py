@@ -41,10 +41,12 @@ class Tokenizer:
         self.vocab: dict[int, bytes] = dict(vocab)
         self.vocab_reverse: dict[bytes, int] = {v: k for k, v in self.vocab.items()}
 
+        # 预建 0~255 单字节查找表，编码时直接用字节值作下标 O(1) 映射
         self._byte_to_id: tuple[int, ...] = tuple(
             self.vocab_reverse.get(bytes([i]), -1) for i in range(256)
         )
 
+        # 将合并规则预处理为纯整数映射 (id_a, id_b) -> (rank, merged_id)，消除合并期 bytes 拼接
         self._merge_ranks: dict[tuple[int, int], tuple[int, int]] = {}
         merge_items = (
             merges.items()
@@ -57,6 +59,7 @@ class Tokenizer:
             merged_id = self.vocab_reverse.get(a + b)
             if id_a is not None and id_b is not None and merged_id is not None:
                 pair = (id_a, id_b)
+                # 重复规则保留 rank 更小（训练时更早合并、优先级更高）的条目
                 if pair not in self._merge_ranks:
                     self._merge_ranks[pair] = (rank, merged_id)
 
@@ -65,6 +68,7 @@ class Tokenizer:
         self._special_pattern: regex.Pattern | None = None
 
         if self.special_tokens:
+            # 按长度降序编译正则，确保重叠特殊 token 优先匹配最长串；捕获组保留分隔符本身
             sorted_specials = sorted(set(self.special_tokens), key=len, reverse=True)
             for st in sorted_specials:
                 st_bytes = st.encode("utf-8")
@@ -77,6 +81,7 @@ class Tokenizer:
             escaped = "|".join(map(regex.escape, sorted_specials))
             self._special_pattern = regex.compile(f"({escaped})")
 
+        # 绑定在实例上的有界 LRU 缓存：规避装饰方法引起的 self 引用泄漏，同时严控流式内存上限
         if cache_size > 0:
             self._encode_chunk = lru_cache(maxsize=cache_size)(self._encode_chunk_uncached)
         else:
@@ -96,6 +101,7 @@ class Tokenizer:
         with open(merges_filepath, encoding="utf-8") as f:
             raw_merges = json.load(f)
 
+        # latin-1 与 0~255 单字节一一无损映射，作为 JSON 字符串与原始 bytes 的中转桥
         parsed_vocab = {int(k): v.encode("latin-1") for k, v in raw_vocab.items()}
         parsed_merges = [(a.encode("latin-1"), b.encode("latin-1")) for a, b in raw_merges]
         return cls(
@@ -117,6 +123,7 @@ class Tokenizer:
         if n == 1:
             return (byte_to_id[raw[0]],)
 
+        # 短词块走低常数紧循环，超长词块切换双向链表 + 最小堆避免 O(N^2) 退化
         ids = [byte_to_id[b] for b in raw]
         if n <= self._LONG_CHUNK_THRESHOLD:
             return self._bpe_merge_short(ids)
@@ -164,10 +171,12 @@ class Tokenizer:
         n = len(ids)
         merge_ranks = self._merge_ranks
 
+        # 平行整数数组模拟双向链表，规避 Python 节点对象分配开销
         prev_idx = list(range(-1, n - 1))
         next_idx = [*range(1, n), -1]
         alive = [True] * n
 
+        # 堆元素 (rank, left, ...) 在同 rank 时按左下标升序弹出，严格保证从左到右合并
         heap: list[tuple[int, int, int, int, int, int]] = []
         for i in range(n - 1):
             res = merge_ranks.get((ids[i], ids[i + 1]))
@@ -178,6 +187,7 @@ class Tokenizer:
 
         while heap:
             _, left, right, id_l, id_r, merged_id = heapq.heappop(heap)
+            # 懒删除校验：确认两节点仍存活、仍相邻且未被先前合并覆盖
             if not (
                 alive[left]
                 and alive[right]
@@ -282,4 +292,5 @@ class Tokenizer:
                             yield from encode_chunk(match.group())
 
     def decode(self, ids: list[int]) -> str:
+        # 先拼接完整字节流再统一解码（防止多字节汉字跨 token 断裂），残缺字节替换为 U+FFFD
         return b"".join(map(self.vocab.__getitem__, ids)).decode("utf-8", errors="replace")

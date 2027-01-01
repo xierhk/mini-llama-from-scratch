@@ -63,12 +63,15 @@ class AdamW(Optimizer):
                 state["step"] += 1
                 t = state["step"]
 
+                # 解耦权重衰减：直接收缩参数本身，避免混入梯度被二阶矩自适应缩放
                 if weight_decay != 0.0:
                     p.sub_(p, alpha=lr * weight_decay)
 
+                # 更新一阶动量 m_t 与二阶矩估计 v_t
                 exp_avg.mul_(beta1).add_(grad, alpha=1.0 - beta1)
                 exp_avg_sq.mul_(beta2).addcmul_(grad, grad, value=1.0 - beta2)
 
+                # 将偏差校正系数合并入等效步长，减少张量临时分配
                 bias_correction1 = 1.0 - beta1**t
                 bias_correction2 = 1.0 - beta2**t
                 step_size = lr * math.sqrt(bias_correction2) / bias_correction1
@@ -108,6 +111,7 @@ def gradient_clipping(
     if not grads:
         return 0.0
 
+    # 跨全部参数统一计算全局 L2 范数并等比例缩放，保持梯度方向不变
     total_norm = torch.sqrt(torch.stack([torch.linalg.vector_norm(g) ** 2 for g in grads]).sum())
     norm_val = float(total_norm.item())
     if norm_val > max_l2_norm:

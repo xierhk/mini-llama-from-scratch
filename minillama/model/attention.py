@@ -20,8 +20,10 @@ def scaled_dot_product_attention(
 ) -> Float[Tensor, "... queries d_v"]:
     """Scaled dot-product attention with optional boolean mask (False = masked out)."""
     scores = einsum(q, k, "... queries d_k, ... keys d_k -> ... queries keys")
+    # 除以 sqrt(d_k) 抑制点积方差随维度放大，避免 Softmax 饱和梯度消失
     scores = scores / math.sqrt(q.size(-1))
     if mask is not None:
+        # 掩码 False 位置置 -inf，经 Softmax 后权重严格归零
         scores = scores.masked_fill(~mask, -torch.inf)
     attn_weights = safe_softmax(scores, dim=-1)
     return attn_weights @ v
@@ -89,15 +91,19 @@ class MultiHeadSelfAttentionWithRoPE(nn.Module):
         token_positions: Int[Tensor, "... sequence_length"],
     ) -> Tensor:
         seq_len = x.size(-2)
+        # 合并 QKV 投影为单次矩阵乘以提升访存效率，再沿最后一维切分
         q, k, v = torch.chunk(self.qkv_proj(x), chunks=3, dim=-1)
 
+        # 将头维度 H 提前至 S 之前作为并行批次维：(B, S, D) -> (B, H, S, d_k)
         q = rearrange(q, "b ... (h d) -> b h ... d", h=self.num_heads)
         k = rearrange(k, "b ... (h d) -> b h ... d", h=self.num_heads)
         v = rearrange(v, "b ... (h d) -> b h ... d", h=self.num_heads)
 
+        # RoPE 仅作用于 Q/K（编码相对位置），不作用于 V 以免污染语义特征
         q = self.rope(q, token_positions, unsqueeze_dim=1)
         k = self.rope(k, token_positions, unsqueeze_dim=1)
 
+        # 下三角因果掩码：仅允许位置 i 关注 j <= i，防止未来 token 泄漏
         causal_mask = torch.tril(torch.ones(seq_len, seq_len, dtype=torch.bool, device=x.device))
         out = scaled_dot_product_attention(q, k, v, causal_mask)
         out = rearrange(out, "b h s d -> b s (h d)")
